@@ -275,3 +275,13 @@ table.t { width: 100%; border-collapse: collapse; font-family: var(--sans); font
 
 /* kullanıcı kararı 24.10.2026: kaynak zinciri (🔗) ve alt kısımdaki kaynak notları gizli; veriler ve sistemler açık */
 details.chain, .kaynak-not { display: none !important; }
+
+/* atlas: tertip seçici (ana sayfadaki Nüzul şemasıyla aynı 14 tertip) */
+.tertipler { display: flex; flex-wrap: wrap; gap: .45rem; margin: 1rem 0 .4rem; font-family: var(--sans); }
+.tertipler button { display: inline-flex; flex-direction: column; align-items: flex-start; gap: .05rem; border: 1px solid var(--line); background: var(--sheet); color: var(--ink); border-radius: 12px; padding: .4rem .8rem; cursor: pointer; text-align: left; }
+.tertipler button b { font-weight: 600; font-size: .92rem; }
+.tertipler button small { color: var(--muted); font-size: .75rem; }
+.tertipler button[aria-pressed="true"] { background: var(--lapis); border-color: var(--lapis); color: var(--sheet); }
+.tertipler button[aria-pressed="true"] small { color: inherit; opacity: .8; }
+.tertip-not { color: var(--muted); font-family: var(--sans); font-size: .9rem; margin: .2rem 0 1rem; }
+.atlas .cell.yok { opacity: .35; }

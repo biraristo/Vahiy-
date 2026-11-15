@@ -1,5 +1,5 @@
 'use strict';
-/* vahiy++ — tür rafları (#/kutuphane/tefsir) ve kitap okuma ekranı (#/kitap/{id}/{sure}/{ayet}), seçili metinden isnadlı atıf.
+/* vahiy++ — tür rafları (#/kutuphane/tefsir) ve kitap okuma ekranı (#/kitap/{id}/{sure}/{ayet}).
    app.js ve home.js'den sonra yüklenir. */
 const RAF_RENK = { erken: ['#1F5C5F', '#174649'], klasik: ['#1E3A5F', '#152B47'], orta: ['#5B3A2A', '#45291D'], osmanli: ['#6B2E2E', '#4F2121'], modern: ['#2F4A3A', '#22382B'] };
 const TURLER = [['tefsir', 'Tefsir', 'التفسير'], ['hadis', 'Hadis', 'الحديث'], ['fikih', 'Fıkıh ve usûl', 'الفقه وأصوله'], ['kelam', 'Kelâm', 'العقيدة والكلام'], ['tasavvuf', 'Tasavvuf', 'التصوف والزهد'],
@@ -92,7 +92,6 @@ async function kitapOku(id, s, a) {
       ${nesirYaz(e.nesir) ? `<dt>Neşir</dt><dd lang="ar">${esc(nesirYaz(e.nesir))}</dd>` : ''}
       <dt>Veri</dt><dd>${e.k2.length ? `Ayet ayet tefsir metni: ${esc(e.kaynak || '')} (${e.k2.length} nüsha)` : ''}${e.k2.length && e.k3.length ? '; ' : ''}${e.k3.length ? `Külliyattaki ayet alıntıları: ${e.k3.length} dijital nüsha` : ''}</dd>
       <dt>Türkçe ad</dt><dd>Claude transkripsiyonu (TDV İslâm Ansiklopedisi yazımı esas alındı)</dd></dl></details>
-    <p class="atif-ip">Metinden bir bölüm seçin: kaynağıyla birlikte atıf hazırlanır.</p>
   </div>`;
   $('#okSure').onchange = ev => { location.hash = git(+ev.target.value, 1); };
   $('#okSec').onsubmit = ev => { ev.preventDefault(); location.hash = git(s, Math.min(su.ayet, Math.max(1, +$('#okAyet').value || 1))); };
@@ -142,47 +141,12 @@ async function kitapOku(id, s, a) {
     let o = null, sn = null; for (let k = a - 1; k >= 1; k--) if (var_(k)) { o = k; break; } for (let k = a + 1; k <= su.ayet; k++) if (var_(k)) { sn = k; break; }
     $('#okYakin').innerHTML = 'En yakın ele aldığı ayet: ' + [o && `<a href="${git(s, o)}">‹ ${s}:${o}</a>`, sn && `<a href="${git(s, sn)}">${s}:${sn} ›</a>`].filter(Boolean).join(' · ') || 'Bu surede bu eserin tefsir ettiği başka ayet bulunamadı.';
   }).catch(() => {});
-  atifKur(e, s, a);
 }
 const nesirYaz = n => !n ? '' : [n.muhakkik && `تحقيق: ${n.muhakkik}`, n.yayinevi, n.baski && `ط. ${n.baski}`, n.yil, n.cilt && n.cilt !== '1' && `${n.cilt} مج`].filter(Boolean).join('، ');
 const ayetVurgu = t => esc(t).replace(/﴿([^﴾]{1,600})﴾/g, '<span class="ayt">﴿$1﴾</span>');
 
-/* ---------------- Seçili metinden atıf (isnad zinciriyle) ---------------- */
-function atifKur(e, s, a) {
-  let btn = $('#atifBtn');
-  if (!btn) { btn = document.createElement('button'); btn.id = 'atifBtn'; btn.type = 'button'; btn.className = 'atif-btn'; btn.textContent = 'Atıf ver'; btn.hidden = true; document.body.appendChild(btn); }
-  const secim = () => {
-    const sel = getSelection(); if (!sel || sel.isCollapsed) return null;
-    const node = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
-    const art = node && node.closest('.okuma .sayfa'); if (!art) return null;
-    const t = sel.toString().trim(); return t.length > 1 ? { t, art, r: sel.getRangeAt(0).getBoundingClientRect() } : null;
-  };
-  const guncelle = () => { const x = secim(); if (!x) { btn.hidden = true; return; } btn.hidden = false; btn.style.top = `${Math.max(70, x.r.top + scrollY - 46)}px`; btn.style.left = `${Math.min(innerWidth - 110, Math.max(8, x.r.left + x.r.width / 2 - 50))}px`; btn._x = x; };
-  document.onselectionchange = () => { clearTimeout(btn._t); btn._t = setTimeout(guncelle, 150); };
-  btn.onclick = () => {
-    const x = btn._x || secim(); if (!x) return;
-    const c = x.art.dataset.c, p = x.art.dataset.p, kaynak = x.art.dataset.kaynak, ref = x.art.dataset.ref;
-    const yer = [c && `c. ${c}`, p && (kaynak === 'Quranpedia PDF' ? `PDF s. ${p}` : `s. ${p}`)].filter(Boolean).join(', ');
-    const nes = nesirYaz(e.nesir);
-    const atifTr = `${e.muellif}, ${e.ad}${yer ? `, ${yer}` : ''}. [${S_ADI(s)} ${s}:${a} hakkında]`;
-    const atif = `${e.muellif}, ${e.ad}${nes ? ` (${nes})` : ''}${yer ? `, ${yer}` : ''}. [${S_ADI(s)} ${s}:${a} hakkında]`;
-    const veri = x.art.dataset.w ? `${e.kaynak || 'Quranpedia'} ayet ayet tefsir dökümü, kayıt ${x.art.dataset.w}` : `${kaynak || 'OpenITI'}${ref ? ` · ${ref}` : ''}`;
-    const tarih = new Date().toISOString().slice(0, 10);
-    const zincir = [['Metin', `“${x.t.slice(0, 600)}${x.t.length > 600 ? '…' : ''}”`], ['Yer', yer || 'kaynakta sayfa bilgisi yok'], ['Eser', `${e.ad} (${e.ad_ar})`], ['Müellif', `${e.muellif}${e.vefat ? `, ö. ${e.vefat}` : ''}`], nes && ['Neşir', nes], ['Veri', veri], ['İşleme', 'vahiy++ ayet paketleri (açık kaynak betikler)'], ['Erişim', `${location.origin}/#/kitap/${e.id}/${s}/${a} · ${tarih}`]].filter(Boolean);
-    const metinKopya = `${atif}\n\n${x.t}\n\nİsnad:\n${zincir.slice(1).map(([k, v]) => `${k}: ${v}`).join('\n')}`;
-    let m = $('#atifPanel'); if (!m) { m = document.createElement('div'); m.id = 'atifPanel'; m.className = 'atif-panel'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Atıf'); document.body.appendChild(m); }
-    m.innerHTML = `<div class="ap-ic"><h3>Atıf</h3><p class="ap-atif">${esc(atifTr)}</p>${nes ? `<p class="ap-nesir" lang="ar" dir="rtl">${esc(nes)}</p>` : ''}<blockquote lang="ar" dir="rtl">${esc(x.t.slice(0, 600))}${x.t.length > 600 ? '…' : ''}</blockquote>
-      <h4>İsnad</h4><ol class="halka">${zincir.slice(1).map(([k, v]) => `<li><b>${esc(k)}</b><span><bdi>${esc(v)}</bdi></span></li>`).join('')}</ol>
-      <div class="ap-dug"><button type="button" class="gir" id="apKopya">Kopyala</button><button type="button" class="ok-dug" id="apKapat">Kapat</button></div></div>`;
-    m.hidden = false; btn.hidden = true;
-    $('#apKapat').onclick = () => { m.hidden = true; };
-    m.onclick = ev => { if (ev.target === m) m.hidden = true; };
-    $('#apKopya').onclick = async () => { try { await navigator.clipboard.writeText(metinKopya); $('#apKopya').textContent = 'Kopyalandı'; } catch { const ta = document.createElement('textarea'); ta.value = metinKopya; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); $('#apKopya').textContent = 'Kopyalandı'; } };
-  };
-}
 let S_ADI = n => String(n);
 meta().then(S => { D_ADI = n => S.sureler[n - 1]?.tr || ''; S_ADI = D_ADI; }).catch(() => {});
-addEventListener('hashchange', () => { const b = $('#atifBtn'); if (b) b.hidden = true; const p = $('#atifPanel'); if (p) p.hidden = true; document.onselectionchange = null; });
 
 /* ---------------- Tam metin okuyucu (hadis, fıkıh, kelâm, tasavvuf, tarih, lügat, kıraat) ----------------
    Dizin: /r2/kitap/{id}.json — b: [[düzey, başlık, ofset, uzunluk]]; metin: /r2/kitap/{id}.bin içinde her bölüm ayrı gzip üyesi (Range ile). */
@@ -322,41 +286,8 @@ async function bolumGoster(e, D, raf, n) {
   ic.innerHTML = `<h2 class="ek-bas" lang="ar" dir="rtl">${ayetVurgu(b[1])}</h2>
     <article class="sayfa ek-metin" data-n="${n}"><div class="ust"><span lang="ar">${esc(e.ad_ar)}</span><b>${esc(yerYaz)}</b></div>
     <div class="metin${hadis ? ' hd' : ''}" lang="ar" dir="rtl">${/<p[ >]/.test(html) ? html : altBasliklar(D, n, git) || html || '<p>Bu başlığın altında metin yok.</p>'}</div></article>
-    <div class="gecis">${p >= 0 ? `<a href="${git(p)}">‹ Önceki bölüm</a>` : '<span></span>'}${s < D.length ? `<a class="ana" href="${git(s)}">Sonraki bölüm ›</a>` : '<span></span>'}</div>
-    <p class="atif-ip">Metinden bir bölüm seçin: kaynağıyla birlikte atıf hazırlanır.</p>`;
+    <div class="gecis">${p >= 0 ? `<a href="${git(p)}">‹ Önceki bölüm</a>` : '<span></span>'}${s < D.length ? `<a class="ana" href="${git(s)}">Sonraki bölüm ›</a>` : '<span></span>'}</div>`;
   turkceDugme(ic.querySelector('.ek-metin'), () => ic.querySelector('.ek-metin .metin').innerText);
   scrollTo(0, 0);
-  atifEser(e, yol.concat(b[1]), n);
 }
 
-function atifEser(e, yol, n) {
-  let btn = $('#atifBtn');
-  if (!btn) { btn = document.createElement('button'); btn.id = 'atifBtn'; btn.type = 'button'; btn.className = 'atif-btn'; btn.textContent = 'Atıf ver'; btn.hidden = true; document.body.appendChild(btn); }
-  const secim = () => {
-    const sel = getSelection(); if (!sel || sel.isCollapsed) return null;
-    const node = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
-    const art = node && node.closest('.okuma .ek-metin'); if (!art) return null;
-    const pr = node.closest('p[data-p]');
-    const t = sel.toString().trim(); return t.length > 1 ? { t, c: pr?.dataset.c, p: pr?.dataset.p, r: sel.getRangeAt(0).getBoundingClientRect() } : null;
-  };
-  const guncelle = () => { const x = secim(); if (!x) { btn.hidden = true; return; } btn.hidden = false; btn.style.top = `${Math.max(70, x.r.top + scrollY - 46)}px`; btn.style.left = `${Math.min(innerWidth - 110, Math.max(8, x.r.left + x.r.width / 2 - 50))}px`; btn._x = x; };
-  document.onselectionchange = () => { clearTimeout(btn._t); btn._t = setTimeout(guncelle, 150); };
-  btn.onclick = () => {
-    const x = btn._x || secim(); if (!x) return;
-    const yer = [x.c && +x.c && `c. ${x.c}`, x.p && `s. ${x.p}`].filter(Boolean).join(', ');
-    const bolum = yol.join(' › ');
-    const atifTr = `${e.muellif || e.muellif_ar || ''}, ${e.ad || e.ad_ar}${yer ? `, ${yer}` : ''}.`;
-    const tarih = new Date().toISOString().slice(0, 10);
-    const zincir = [['Yer', `${yer ? yer + ' · ' : ''}${bolum}`], ['Eser', e.ad ? `${e.ad} (${e.ad_ar})` : e.ad_ar], ['Müellif', `${e.muellif || e.muellif_ar || ''}${e.vefat ? `, ö. ${e.vefat}` : ''}`], e.nesir && ['Neşir', e.nesir],
-      ['Veri', e.kaynak === 'Şâmile' ? `el-Mektebetü'ş-Şâmile · kitap ${e.ref}` : e.kaynak === 'OpenITI' ? `OpenITI · ${e.ref}` : `Quranpedia · kitap ${e.ref}`], ['İşleme', 'vahiy++ bölümleme (açık kaynak betikler)'], ['Erişim', `${location.origin}/#/eser/${e.id}/${n} · ${tarih}`]].filter(Boolean);
-    const metinKopya = `${atifTr}\n\n${x.t}\n\nİsnad:\n${zincir.map(([k, v]) => `${k}: ${v}`).join('\n')}`;
-    let m = $('#atifPanel'); if (!m) { m = document.createElement('div'); m.id = 'atifPanel'; m.className = 'atif-panel'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Atıf'); document.body.appendChild(m); }
-    m.innerHTML = `<div class="ap-ic"><h3>Atıf</h3><p class="ap-atif">${esc(atifTr)}</p><blockquote lang="ar" dir="rtl">${esc(x.t.slice(0, 600))}${x.t.length > 600 ? '…' : ''}</blockquote>
-      <h4>İsnad</h4><ol class="halka">${zincir.map(([k, v]) => `<li><b>${esc(k)}</b><span><bdi>${esc(v)}</bdi></span></li>`).join('')}</ol>
-      <div class="ap-dug"><button type="button" class="gir" id="apKopya">Kopyala</button><button type="button" class="ok-dug" id="apKapat">Kapat</button></div></div>`;
-    m.hidden = false; btn.hidden = true;
-    $('#apKapat').onclick = () => { m.hidden = true; };
-    m.onclick = ev => { if (ev.target === m) m.hidden = true; };
-    $('#apKopya').onclick = async () => { try { await navigator.clipboard.writeText(metinKopya); } catch { const ta = document.createElement('textarea'); ta.value = metinKopya; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } $('#apKopya').textContent = 'Kopyalandı'; };
-  };
-}

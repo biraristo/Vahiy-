@@ -15,7 +15,7 @@ const azHareket = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* ---------- dil ---------- */
 const ARAYUZ_DIL = {
   tr: {},
-  en: { 'nav.atlas': "Qur'an atlas", 'nav.kutuphane': 'Library', 'h1': 'From text to meaning, from meaning to history.',
+  en: { 'sure': 'Surah', 'nav.atlas': "Qur'an atlas", 'nav.kutuphane': 'Library', 'h1': 'From text to meaning, from meaning to history.',
     'alt': 'Read a verse with a library of {kitap} works: {tefsir} tafsirs, {rivayet} early reports and {lugat} lexicons. Every item is linked to its source.',
     'gir': 'Go to verse', 'ipucu': 'Turn the outer ring to choose a surah and the inner ring to choose a verse.', 'ayet': 'Verse',
     'atlas': 'Order of revelation', 'atlas.not': 'From the Companions’ codices to today: how scholars ordered the surahs. Choose an ordering; the surahs move and the colours show that source’s own Meccan–Medinan division.',
@@ -24,7 +24,7 @@ const ARAYUZ_DIL = {
     'D.b': 'What a surah talks about', 'D.n': 'Choose a surah: each topic is a lane and every mark is a verse. Tap a mark to open the verse.',
     'I.b': 'Map of disagreement', 'I.n': 'Where the exegetes disagreed most. Darker means more disagreement per verse. Choose a surah to see it verse by verse.', 'N.b': 'Occasions of revelation', 'N.n': 'Surahs in order of revelation (Egyptian standard); each column is the number of reports on why its verses were revealed. The line marks the Hijra.', 'E.b': 'The oldest manuscripts', 'E.n': 'The oldest surviving Qur’an codices with their estimated dating (CE). Tap a bar to open the manuscript.', 'K.b': 'World of sources', 'K.n': 'Books linked to the verses, by discipline.', 'Z.b': 'Every piece of information has an isnad', 'Z.n': 'Every record on the site comes with its source chain: work and author, edition and editor, volume and page, data source and processing method.',
     'son': 'vahiy++ is a personal research project. Every record carries its source chain.' },
-  ar: { 'nav.atlas': 'أطلس القرآن', 'nav.kutuphane': 'المكتبة', 'h1': 'من النصّ إلى المعنى، ومن المعنى إلى التاريخ.',
+  ar: { 'sure': 'السورة', 'nav.atlas': 'أطلس القرآن', 'nav.kutuphane': 'المكتبة', 'h1': 'من النصّ إلى المعنى، ومن المعنى إلى التاريخ.',
     'alt': 'اقرأ الآية مع مكتبة من {kitap} كتابًا: {tefsir} تفسيرًا و{rivayet} رواية عن السلف و{lugat} معجمًا؛ كلّ معلومة موصولة بمصدرها.',
     'gir': 'اذهب إلى الآية', 'ipucu': 'أدِر الحلقة الخارجية لاختيار السورة، والداخلية لاختيار الآية.', 'ayet': 'الآية',
     'atlas': 'مخطط النزول', 'atlas.not': 'من مصاحف الصحابة إلى اليوم: كيف رتّب العلماء السور. اختر ترتيبًا فتنتقل السور، وتدلّ الألوان على تقسيم ذلك المصدر للمكي والمدني.',
@@ -108,6 +108,7 @@ async function home() {
       </div>
       <div class="ust-alt">
         <div class="ust-onizleme" id="usOn" lang="ar"></div>
+        <div class="kolay-sec"><label><span data-t="sure">Sure</span><select id="ksSure" aria-label="Sure"></select></label><label><span data-t="ayet">Ayet</span><select id="ksAyet" aria-label="Ayet"></select></label></div>
         <button class="gir" id="gir"><span data-t="gir">Ayete git</span></button>
         <p class="ust-ipucu" data-t="ipucu">Dış halkayı çevirerek sureyi, iç halkayı çevirerek ayeti seçin.</p>
       </div>
@@ -165,8 +166,13 @@ async function home() {
   };
   const ustCiz = () => { halka(h1, U.ps, 114, ADIM1, R1, i => D[i].tr, U.s - 1); halka(h2, U.pa, D[U.s - 1].ayet, ADIM2, R2, i => i + 1, U.a - 1); $('#mstar').setAttribute('transform', `rotate(${(U.ps * 22.5 + U.pa * 4).toFixed(1)})`); };
   const bilgi = () => {
+    if (!$('#usBilgi')) return;  // sayfadan çıkıldıysa (canlandırma sürerken)
     const s = D[U.s - 1];
     $('#usBilgi').textContent = `${s.n}. ${s.tr} · ${s.ayet} ayet · ${s.tur}`; $('#usAy').textContent = U.a; $('#usOn').textContent = (ilk[U.s] || [])[U.a - 1] || '';
+    const ks = $('#ksSure'), ka = $('#ksAyet');
+    if (ks && +ks.value !== U.s) ks.value = U.s;
+    if (ka && ka.options.length !== s.ayet) ka.innerHTML = Array.from({ length: s.ayet }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+    if (ka && +ka.value !== U.a) ka.value = U.a;
     const e = $('#usAr'); if (e.textContent !== s.ar) { e.classList.add('deg'); setTimeout(() => { e.textContent = s.ar; e.classList.remove('deg'); }, 180); }
   };
   const anim = (k, hedef, sure = 420) => { const bas = U[k], t0 = performance.now(); sure = azHareket ? 0 : sure; (function f(t) { const p = sure ? Math.min(1, (t - t0) / sure) : 1, e = 1 - Math.pow(1 - p, 3); U[k] = bas + (hedef - bas) * e; ustCiz(); if (p < 1) requestAnimationFrame(f); })(t0); };
@@ -174,6 +180,11 @@ async function home() {
   const ayetSec = i => { i = Math.max(0, Math.min(D[U.s - 1].ayet - 1, i)); U.a = i + 1; anim('pa', i); bilgi(); };
   $('#ayGeri').onclick = () => ayetSec(U.a - 2); $('#ayIleri').onclick = () => ayetSec(U.a);
   $('#gir').onclick = () => { location.hash = `#/${U.s}/${U.a}`; };
+  /* kolay seçici: çarkla eşzamanlı iki liste */
+  $('#ksSure').innerHTML = D.map(x => `<option value="${x.n}">${x.n}. ${esc(x.tr)}</option>`).join('');
+  $('#ksSure').onchange = e => sureSec(+e.target.value - 1);
+  $('#ksAyet').onchange = e => ayetSec(+e.target.value - 1);
+  bilgi();
   const nokta = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
   let drag = null;
   svg.addEventListener('pointerdown', e => { const p = nokta(e), r = Math.hypot(p.x, p.y); if (r < 150) return; const hk = r > 216 ? 's' : 'a'; drag = { hk, a0: Math.atan2(p.y, p.x), p0: hk === 's' ? U.ps : U.pa, moved: false, t: e.target }; svg.setPointerCapture(e.pointerId); });
@@ -271,10 +282,15 @@ async function home() {
   }).catch(() => { $('#eyb').hidden = true; });
 
   /* ---- kaynak dünyası ---- */
+  const RL = await load('/data/kutuphane/raflar.json').catch(() => []);
+  $('#kaynaklar').innerHTML = rafKartlari(RL, sy.dinler);
+}
+
+/* raf kartları: ana sayfa (Hizânetü'l-kütüb) ve Kütüphane sayfası aynı görünümü kullanır */
+function rafKartlari(RL, dinlerSay) {
   const KG = { tefsir: ['#1F7A80', 'y'], ulum: ['#1F6070', 'g'], hadis: ['#1E3A5F', 'h'], hadisusul: ['#28456B', 'k'], kelam: ['#2F5D50', 'g'], fikih: ['#5B4A2A', 'k'], usul: ['#6A5530', 'h'],
     tasavvuf: ['#6B3A3A', 'u'], tarih: ['#4A5A3A', 'h'], tabakat: ['#3F5040', 'k'], lugat: ['#3E4E6B', 'k'], edebiyat: ['#5E3F55', 'y'], felsefe: ['#4B3F5E', 'y'], farsca: ['#2F5560', 'g'], genel: ['#4A4A42', 'h'], dinler: ['#2E4A55', 'h'] };
-  const RL = await load('/data/kutuphane/raflar.json').catch(() => []);
-  const KD = [...RL.map(r => [r[1], `${fmt(r[3])} kitap`, ...(KG[r[0]] || ['#444', 'h']), r[0]]), ['Dinler tarihi', `${fmt(sy.dinler || 0)} metin`, ...KG.dinler, 'dinler']];
+  const KD = [...RL.map(r => [r[1], `${fmt(r[3])} kitap`, ...(KG[r[0]] || ['#444', 'h']), r[0]]), ['Dinler tarihi', `${fmt(dinlerSay || 0)} metin`, ...KG.dinler, 'dinler']];
   const motif = (tp, c, i) => {
     const s = 'stroke="rgba(244,242,234,.1)" fill="none" stroke-width="1.2"', id = 'kp' + i;
     const P = { h: `<rect x="10" y="10" width="20" height="20" ${s}/><rect x="10" y="10" width="20" height="20" transform="rotate(45 20 20)" ${s}/>`, k: `<path d="M4 4h12v12H8v8h16V8h8v24H4z" ${s}/>`,
@@ -283,7 +299,7 @@ async function home() {
     const w = { h: 40, k: 36, g: 60, y: 50 }[tp], h = tp === 'g' ? 52 : w;
     return `<defs><pattern id="${id}" width="${w}" height="${h}" patternUnits="userSpaceOnUse">${P[tp]}</pattern></defs><rect width="100%" height="100%" fill="${c}"/><rect width="100%" height="100%" fill="url(#${id})"/>`;
   };
-  $('#kaynaklar').innerHTML = KD.map((k, i) => `<a class="kay" href="#/kutuphane/${k[4]}"><svg preserveAspectRatio="xMidYMid slice" viewBox="0 0 220 150" aria-hidden="true">${motif(k[3], k[2], i)}</svg><b>${k[0]}</b><span>${k[1]}</span></a>`).join('');
+  return KD.map((k, i) => `<a class="kay" href="#/kutuphane/${k[4]}"><svg preserveAspectRatio="xMidYMid slice" viewBox="0 0 220 150" aria-hidden="true">${motif(k[3], k[2], i)}</svg><b>${k[0]}</b><span>${k[1]}</span></a>`).join('');
 }
 
 /* yatay kaydırılan alanlar için hareketli ipucu; kullanıcı kaydırınca kaybolur */

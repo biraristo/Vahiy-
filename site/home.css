@@ -321,3 +321,9 @@ main.ana-main { max-width: none; padding: 0; }
 @keyframes cv-nabiz { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #cevir .cv-don, #cevir .cv-yazi { animation: none; } }
 .hz-raf { margin: 2.2rem 0 1.4rem; }
+
+/* kolay sure/ayet seçici (çarkın altında) */
+.kolay-sec { display: flex; justify-content: center; gap: .7rem; flex-wrap: wrap; margin: 0 auto 1rem; }
+.kolay-sec label { display: flex; align-items: center; gap: .45rem; font: 500 .95rem var(--sans); color: var(--muted, inherit); }
+.kolay-sec select { font: 500 1rem var(--sans); color: inherit; background: transparent; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 35%, transparent); border-radius: 999px; padding: .45rem 2rem .45rem .9rem; max-width: 62vw; }
+.kolay-sec select option { color: #111; }

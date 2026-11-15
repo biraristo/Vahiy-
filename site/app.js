@@ -389,43 +389,43 @@ async function surePage(n) {
 let atlasOrder = 'mushaf';
 async function atlas() {
   setNav('atlas');
-  const S = await meta();
+  const [S, SR] = await Promise.all([meta(), load('/data/k0/siralamalar.json')]);
+  const T = SR.siralamalar;  /* ana sayfadaki Nüzul şemasıyla aynı 14 tertip (sahâbe mushaflarından bugüne) */
+  if (!T.some(t => t.id === atlasOrder)) atlasOrder = 'mushaf';
   const done = LAYERS.filter(l => l[1]).length;
   view.innerHTML = `
     <div class="atlas-head">
-      <div><h1>Kur'an atlası</h1><p class="lede">Hücre genişliği surenin ayet sayısını, alttaki altın çizgi işlenmiş katman oranını gösterir (şu an ${done}/${LAYERS.length}). Bir sureye tıklayın.</p></div>
-      <div>
-        <div class="switch" role="group" aria-label="Sıralama">
-          <button type="button" data-order="mushaf" aria-pressed="${atlasOrder === 'mushaf'}">Mushaf</button>
-          <button type="button" data-order="nuzul_misir" aria-pressed="${atlasOrder === 'nuzul_misir'}">Nüzul (Mısır)</button>
-          <button type="button" data-order="noldeke" aria-pressed="${atlasOrder === 'noldeke'}">Nöldeke</button>
-        </div>
-        <p class="source-note kaynak-not" id="order-src"></p>
-      </div>
+      <div><h1>Kur'an atlası</h1><p class="lede">Hücre genişliği surenin ayet sayısını, alttaki altın çizgi işlenmiş katman oranını gösterir (şu an ${done}/${LAYERS.length}). Bir tertip seçin; sureler o tertipteki sıraya dizilir. Bir sureye tıklayın.</p></div>
     </div>
+    <div class="tertipler" role="group" aria-label="Tertip">${T.map(t => `<button type="button" data-order="${esc(t.id)}" aria-pressed="${atlasOrder === t.id}"><b>${esc(t.ad)}</b><small>${esc(t.yil || '')}</small></button>`).join('')}</div>
+    <p class="tertip-not" id="order-src"></p>
     <div class="atlas" id="atlas"></div>
     <p class="tip" id="tip" aria-live="polite"></p>
-    <div class="legend"><span><b>Mavi numara</b>: Medenî</span><span>Altın çizgi: işlenen katmanlar</span></div>`;
+    <div class="legend"><span><b>Mavi numara</b>: o tertipte Medenî</span><span>Soluk: o tertipte yer almıyor</span><span>Altın çizgi: işlenen katmanlar</span></div>`;
   const box = $('#atlas');
   const maxA = Math.max(...S.sureler.map(x => x.ayet));
+  const aktif = () => T.find(t => t.id === atlasOrder) || T[0];
+  const sira = n => { const i = aktif().dizi.indexOf(n); return i < 0 ? 1000 + n : i; };
+  const medeni = s => { const t = aktif(), i = t.dizi.indexOf(s.n); return t.medine_bas == null || i < 0 ? s.tur === 'Medenî' : i >= t.medine_bas; };
   for (const s of S.sureler) {
     const el = document.createElement('a');
-    el.className = `cell ${s.tur === 'Medenî' ? 'medeni' : ''}`;
+    el.className = 'cell';
     el.href = `#/sure/${s.n}`;
     el.dataset.n = s.n;
     el.style.setProperty('--r', Math.sqrt(s.ayet / maxA).toFixed(3));
     el.innerHTML = `<span class="n">${s.n}</span><span class="ar">${esc(s.ar)}</span><span class="lv" style="--lv:${(done / LAYERS.length * 100).toFixed(0)}%"></span>`;
     el.setAttribute('aria-label', `${s.n}. ${s.tr}, ${s.ayet} ayet, ${s.tur}`);
-    const tip = () => { $('#tip').textContent = `${s.n}. ${s.tr} · ${s.ayet} ayet · ${s.tur} · nüzul (Mısır) ${s.tertip.nuzul_misir} · Nöldeke ${s.tertip.noldeke}`; };
+    const tip = () => { const i = aktif().dizi.indexOf(s.n); $('#tip').textContent = `${s.n}. ${s.tr} · ${s.ayet} ayet · ${aktif().ad}: ${i < 0 ? 'bu tertipte yok' : `${i + 1}. sırada${aktif().medine_bas != null ? (i >= aktif().medine_bas ? ', Medenî' : ', Mekkî') : ''}`}`; };
     el.addEventListener('mouseenter', tip); el.addEventListener('focus', tip);
     box.appendChild(el);
   }
-  const SRC = { mushaf: 'Mevcut mushaf tertibi', nuzul_misir: 'Kaynak: Tanzil (Mısır/Ezher mushafı), Robinson 2003 ile aynı', noldeke: 'Kaynak: Nöldeke–Schwally sırası, Robinson 2003 aktarımı (ikincil)' };
   const arrange = (animate) => {
     const cells = [...box.children];
     const first = new Map(cells.map(c => [c, c.getBoundingClientRect()]));
-    cells.sort((x, y) => S.sureler[x.dataset.n - 1].tertip[atlasOrder] - S.sureler[y.dataset.n - 1].tertip[atlasOrder]).forEach(c => box.appendChild(c));
-    $('#order-src').textContent = SRC[atlasOrder];
+    cells.sort((x, y) => sira(+x.dataset.n) - sira(+y.dataset.n)).forEach(c => box.appendChild(c));
+    cells.forEach(c => { const s = S.sureler[c.dataset.n - 1]; c.classList.toggle('medeni', medeni(s)); c.classList.toggle('yok', aktif().dizi.indexOf(s.n) < 0); });
+    const t = aktif(), eksik = 114 - new Set(t.dizi).size;
+    $('#order-src').textContent = `${t.ad}${t.yil ? ` (${t.yil})` : ''} · ${t.tur === 'mushaf' ? 'mushaf tertibi' : 'nüzul sırası'}${eksik > 0 ? ` · ${eksik} sure bu tertipte yok` : ''}`;
     if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     cells.forEach(c => {
       const p = first.get(c), q = c.getBoundingClientRect();
@@ -450,19 +450,21 @@ const SOURCE = { quranpedia: 'Quranpedia', openiti: 'OpenITI', tafsir_api: 'QUL 
 const norm = s => String(s || '').normalize('NFKC').replace(/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g, '').replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLocaleLowerCase('tr');
 async function library() {
   setNav('kutuphane');
-  view.innerHTML = '<p class="lede">Katalog yükleniyor…</p>';
-  const [sum, rows, RL, V] = await Promise.all([load('/data/library-summary.json'), load('/data/catalog.json'), load('/data/kutuphane/raflar.json').catch(() => []), load('/data/vitrin.json').catch(() => ({ sayilar: {} }))]);
-  const tbl = (obj, map = x => x) => `<table class="kv">${Object.entries(obj).map(([k, v]) => `<tr><td>${esc(map(k))}</td><td>${fmt(v)}</td></tr>`).join('')}</table>`;
+  const [RL, V] = await Promise.all([load('/data/kutuphane/raflar.json').catch(() => []), load('/data/vitrin.json').catch(() => ({ sayilar: {} }))]);
   const SY = V.sayilar || {};
-  /* güncel kütüphane: raflar (build_raflar.py) ve vitrin sayıları (build_sayilar.py); eski kaynak kataloğu aşağıda arama tablosu olarak durur */
   view.innerHTML = `
     <h1>Kütüphane</h1>
-    <p class="lede">Tam metniyle okunabilen eserler, ilim dallarına göre raflarda. Bir rafa dokunun, eserlerini görün ve okuyun.</p>
-    <div class="stats">
-      <div><p class="total">${fmt(SY.eser_metinli || 0)}</p><p class="total-label">eser, tam metniyle kütüphanede<br>${fmt(SY.tefsir_metinli || SY.tefsir || 0)} tefsir · ${fmt(SY.lugat || 0)} lügat · ${fmt(SY.yazma || 0)} el yazması nüsha</p></div>
-      <div><h2>Raflar</h2><table class="kv">${RL.map(r => `<tr><td><a href="#/kutuphane/${esc(r[0])}">${esc(r[1])}</a></td><td>${fmt(r[3])}</td></tr>`).join('')}<tr><td><a href="#/kutuphane/dinler">Dinler tarihi</a></td><td></td></tr></table></div>
-    </div>
-    <h2 style="margin-top:2.2rem">Kaynak kataloğu</h2>
+    <p class="lede">${fmt(SY.eser_metinli || 0)} eser, tam metniyle; ilim dallarına göre raflarda. Bir rafa dokunun, eserlerini görün ve okuyun.</p>
+    <div class="kaynaklar hz-raf kutup-raflar">${rafKartlari(RL, SY.dinler)}</div>
+    <p class="kutup-katalog"><a href="#/katalog">Kaynak kataloğu</a>: erişilen bütün kaynaklardaki kayıtlar, metni işlenmemiş olanlar dahil.</p>`;
+}
+async function katalog() {
+  setNav('kutuphane');
+  view.innerHTML = '<p class="lede">Katalog yükleniyor…</p>';
+  const [sum, rows] = await Promise.all([load('/data/library-summary.json'), load('/data/catalog.json')]);
+  view.innerHTML = `
+    <p class="srcs"><a href="#/kutuphane">← Kütüphane</a></p>
+    <h1>Kaynak kataloğu</h1>
     <p class="lede" style="font-size:1rem">Erişilen bütün kaynaklardaki kayıtlar (${fmt(sum.kayit_toplam)}); bir kısmının metni işlenmedi. Eser ya da müellif arayın.</p>
     <div class="filters">
       <input id="q" type="search" placeholder="Eser veya müellif ara (Arapça ya da Latin)" aria-label="Eser veya müellif ara">
@@ -507,6 +509,7 @@ async function route() {
     else if (/^\/kisi\/\d{1,7}$/.test(h)) await kisiSayfa(h.split('/')[2]);
     else if (h === '/atlas') await atlas();
     else if (h === '/kutuphane') await library();
+    else if (h === '/katalog') await katalog();
     else if (h === '/kutuphane/dinler') await dinlerRaf();
     else if (/^\/kutuphane\/[a-z]+$/.test(h)) await turRaf(h.split('/')[2]);
     else if (/^\/metin\/\d{1,5}$/.test(h)) await metinOku(h.split('/')[2]);
