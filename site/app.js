@@ -10,6 +10,9 @@ const loadGz = (p) => (cache[p] ||= fetch(p).then(async r => {
   if (buf[0] !== 0x1f || buf[1] !== 0x8b) return JSON.parse(new TextDecoder().decode(buf));
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 }));
+/* Ayet paketi. Paketteki hüküm etiketi eski sözcük taramasından kalmadır, k4/hukum.json'daki düzeltilmiş hükümle değiştirilir. */
+const hukumlar = () => (cache['hukumlar'] ||= load('/data/k4/hukum.json').then(d => new Map(Object.entries(d.etiket).flatMap(([h, L]) => L.map(i => [i, h])))).catch(() => new Map()));
+const ayetPaketi = (s, a) => (cache[`paket@${s}:${a}`] ||= Promise.all([loadGz(`/data/x/${s}/${a}.json.gz`), hukumlar()]).then(([b, H]) => { b.k4.forEach(x => { x.hukum = H.get(x.id) || null; }); return b; }));
 /* R2 paketinden tek gzip üyesini Range ile çek (kitap/ ve atif/ .bin biçimi) */
 const rangeGz = (key, o) => (cache[key + '@' + o[0]] ||= fetch(`/r2/${key}`, { headers: { Range: `bytes=${o[0]}-${o[0] + o[1] - 1}` } }).then(async r => {
   if (!r.ok && r.status !== 206) throw new Error(`${key} yüklenemedi (${r.status})`);
@@ -530,7 +533,7 @@ const ESB_BOOKS = ['0911Suyuti.LubabNuqul', '0852IbnHajarCasqalani.CujabFiBayanA
   '0273AbuBakrAthram.NasikhHadith', '0310CabdAllahIbnHusaynRassi.NasikhWaMansukh', '0338AbuJacfarNahhas.NasikhWaMansukh', '0385IbnShahin.NasikhHadithWaMansukhuh', '0410IbnSalamaBaghdadi.NasikhWaMansukh',
   '0456IbnHazm.NasikhWaMansukh', '0543IbnCarabiIshbili.NasikhWaMansukh', '0584IbnMusaHazimi.IctibarFiNasikhWaMansukh', '0597IbnJawzi.NawasikhQuran', '0738IbnCabdRahimSharafDinHamawi.NasikhQuran'];
 const esbParts = async (s, a) => {
-  const [b, K] = await Promise.all([loadGz(`/data/x/${s}/${a}.json.gz`), load('/data/x/kitaplar.json').then(d => d.kitaplar)]);
+  const [b, K] = await Promise.all([ayetPaketi(s, a), load('/data/x/kitaplar.json').then(d => d.kitaplar)]);
   const riv = b.k4.filter(x => /نزول|النسخ/.test(x.tur || ''));
   const books = Object.values(b.k3).flat().filter(([nb]) => { const k = K[nb] || {}; const r = k.ref || ''; return ESB_BOOKS.some(p => r.startsWith(p)) || ['asbab', 'nasekh'].includes(k.qp_tur); });
   return { b, K, riv, books };
@@ -545,7 +548,7 @@ async function esbExtra(s, a) {
   const body = $('#esbbody');
   if (/eser pasajı yok/.test(body.textContent) && (riv.length || books.length)) body.innerHTML = '';
   let h = '';
-  if (riv.length) h += `<h4 class="k1h">Nüzul ve nesih rivayetleri <span class="tag v">kaynaklı · Mevsûatü't-tefsîri'l-me'sûr</span></h4>${riv.map(x => `<article class="rv"><div class="pgh"><span class="tag v">${/النسخ/.test(x.tur) ? 'Nesih' : 'Nüzul'}</span>${x.hukum ? `<span class="tag ${/sahih|hasen/.test(x.hukum) ? 'v' : 'w'}">tahrîcte: ${esc(x.hukum)}</span>` : ''}</div><p class="pt ar" dir="rtl">${esc(x.metin).replace(/\n/g, '<br>')}</p>${x.tahric ? `<details class="tah"><summary>Tahrîc</summary><p class="ar" dir="rtl">${esc(x.tahric)}</p></details>` : ''}</article>`).join('')}`;
+  if (riv.length) h += `<h4 class="k1h">Nüzul ve nesih rivayetleri <span class="tag v">kaynaklı · Mevsûatü't-tefsîri'l-me'sûr</span></h4>${riv.map(x => `<article class="rv"><div class="pgh"><span class="tag v">${/النسخ/.test(x.tur) ? 'Nesih' : 'Nüzul'}</span>${x.hukum ? `<span class="tag ${/sahih|hasen|ceyyid|güvenilir/.test(x.hukum) ? 'v' : 'w'}">tahrîcte: ${esc(x.hukum)}</span>` : ''}</div><p class="pt ar" dir="rtl">${esc(x.metin).replace(/\n/g, '<br>')}</p>${x.tahric ? `<details class="tah"><summary>Tahrîc</summary><p class="ar" dir="rtl">${esc(x.tahric)}</p></details>` : ''}</article>`).join('')}`;
   if (books.length) {
     books.sort((p, q) => (K[p[0]].vefat || 9999) - (K[q[0]].vefat || 9999));
     h += `<h4 class="k1h">Esbâb ve nâsih-mensûh kitaplarında <span class="tag">makine: ayet alıntısı</span></h4><div class="works">${books.map(([nb, n, hits]) => { const k = K[nb]; return `<details class="work"><summary><span class="who">${esc((k.muellif || '—').replace(/\s*\(المتوفى[^)]*\)/, ''))}</span><span class="wt ar">${esc(k.ad)}</span><span class="tag" dir="ltr">${k.vefat ? 'ö. ' + k.vefat : ''}</span><span class="tag" dir="ltr">${n} yer</span></summary><div class="pgs">${hits.map(x => `<div class="pg"><div class="pgh"><span class="cite">${+x[0] ? `c. ${+x[0]}, ` : ''}${x[1] !== '0' ? 's. ' + esc(x[1]) : ''}</span>${chain([{ r: 'Yer', t: pv(x[0], x[1]) || '—' }, { r: 'Kitap', t: k.ad, u: k.kaynak === 'Quranpedia PDF' ? ((k.pdf || {})[String(+x[0])] ? `${k.pdf[String(+x[0])]}#page=${+x[1]}` : qpUrl(k.ref)) : oiUrl(k.ref) }, { r: 'Veri', k: k.kaynak === 'Quranpedia PDF' ? 'quranpedia_pdf' : 'openiti' }, { r: 'Bağ', t: `makine: ${x[2]} kelimelik metin eşleşmesi`, b: 'k3,paket' }])}</div>${x[4] ? `<p class="pt ar" dir="rtl">${esc(x[4])}</p>` : ''}</div>`).join('')}<p class="srcs nesir">${esc(k.kaynak || 'OpenITI')} · ${esc(k.ref)}</p></div></details>`; }).join('')}</div><p class="srcs" style="padding:0">Bu kitaplarda ayetin geçtiği yerler alıntı taramasıyla bulundu; pasajın tamamı için OpenITI metnine bakın.</p>`;
@@ -561,7 +564,7 @@ const isAr = t => /[؀-ۿ]/.test((t || '').slice(0, 80));
 const para = t => esc(t).split('\n').filter(l => l.trim()).join('<br>');
 function kx(s, a, A) {
   const id = `${s}:${a}`;
-  const B = loadGz(`/data/x/${s}/${a}.json.gz`);
+  const B = ayetPaketi(s, a);
   const KB = () => load('/data/x/kitaplar.json').then(d => d.kitaplar);
   const once = (sec, fn) => $(`#${sec}`).addEventListener('toggle', e => { if (e.target.open && !e.target.dataset.loaded) { e.target.dataset.loaded = '1'; fn().catch(err => { $(`#${sec}body`).textContent = err.message; }); } });
   const setD = (sec, t) => { const el = $(`#${sec}d`); if (el) el.textContent = t; };
@@ -619,9 +622,9 @@ function kx(s, a, A) {
     const types = [...new Set(b.k4.map(x => RTYPE(x.tur)))];
     const ravi = rid => { const r = RV[rid]; return r ? `<button type="button" class="ravi" data-r="${rid}">${esc(r.ad)}${r.takrib?.derece ? ` <span class="g">${esc(GRADE_TR[r.takrib.derece] || r.takrib.derece)}</span>` : ''}</button>` : ''; };
     $('#riv4body').innerHTML = `${types.length > 1 ? `<div class="chips" role="tablist"><button type="button" data-t="" aria-selected="true">Tümü <span>${b.k4.length}</span></button>${types.map(t => `<button type="button" data-t="${t}" aria-selected="false">${t} <span>${b.k4.filter(x => RTYPE(x.tur) === t).length}</span></button>`).join('')}</div>` : ''}
-      <div class="rivs">${b.k4.map(x => `<article class="rv" data-t="${RTYPE(x.tur)}"><div class="pgh">${chain([{ r: 'Rivayet', t: `Mevsûa kayıt no ${x.id} (${x.tur || ''})` }, x.tahric && { r: 'Tahrîc', t: x.tahric.slice(0, 300) }, { r: 'Eser', k: 'mevsua' }, { r: 'Veri', k: 'quranpedia' }, { r: 'Râvi dereceleri', t: 'Takrîbü\'t-Tehzîb ile makine eşleştirmesi', b: 'k4_ravi' }, { r: 'İşleme', b: 'paket' }])}<span class="tag v">${RTYPE(x.tur)}</span>${x.hukum ? `<span class="tag ${/sahih|hasen/.test(x.hukum) ? 'v' : 'w'}">tahrîcte: ${esc(x.hukum)}</span>` : ''}${x.raviler.map(ravi).join('')}</div><p class="pt ar" dir="rtl">${para(x.metin)}</p>${x.tahric ? `<details class="tah"><summary>Tahrîc</summary><p class="ar" dir="rtl">${para(x.tahric)}</p></details>` : ''}</article>`).join('')}</div>
+      <div class="rivs">${b.k4.map(x => `<article class="rv" data-t="${RTYPE(x.tur)}"><div class="pgh">${chain([{ r: 'Rivayet', t: `Mevsûa kayıt no ${x.id} (${x.tur || ''})` }, x.tahric && { r: 'Tahrîc', t: x.tahric.slice(0, 300) }, { r: 'Eser', k: 'mevsua' }, { r: 'Veri', k: 'quranpedia' }, { r: 'Râvi dereceleri', t: 'Takrîbü\'t-Tehzîb ile makine eşleştirmesi', b: 'k4_ravi' }, { r: 'İşleme', b: 'paket' }])}<span class="tag v">${RTYPE(x.tur)}</span>${x.hukum ? `<span class="tag ${/sahih|hasen|ceyyid|güvenilir/.test(x.hukum) ? 'v' : 'w'}">tahrîcte: ${esc(x.hukum)}</span>` : ''}${x.raviler.map(ravi).join('')}</div><p class="pt ar" dir="rtl">${para(x.metin)}</p>${x.tahric ? `<details class="tah"><summary>Tahrîc</summary><p class="ar" dir="rtl">${para(x.tahric)}</p></details>` : ''}</article>`).join('')}</div>
       <div class="ravibox" id="ravibox" hidden></div>
-      <p class="srcs kaynak-not" style="padding:0">Kaynak: Mevsûatü't-tefsîri'l-me'sûr (Quranpedia). Râvi dereceleri İbn Hacer'in Takrîbü't-Tehzîb'inden makineyle eşleştirildi; "tahrîcte" etiketi tahrîc notundaki ifadeden alınır.</p>`;
+      <p class="srcs kaynak-not" style="padding:0">Kaynak: Mevsûatü't-tefsîri'l-me'sûr (Quranpedia). Râvi dereceleri İbn Hacer'in Takrîbü't-Tehzîb'inden makineyle eşleştirildi; "tahrîcte" etiketi Mevsûa dipnotundaki hükmü özetler. Bir kısmı okunarak, kalanı kuralla çıkarıldı ve yanılabilir; hükmün aslı için tahrîce bakın.</p>`;
     const body = $('#riv4body');
     body.querySelectorAll('.chips button').forEach(bt => bt.addEventListener('click', () => {
       body.querySelectorAll('.chips button').forEach(c => c.setAttribute('aria-selected', c === bt));
