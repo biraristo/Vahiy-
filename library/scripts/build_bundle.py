@@ -114,7 +114,7 @@ def k3_surah(s):
     return res
 
 # --- K4: Mevsûa rivayetleri
-GRADE = [('موضوع', 'mevzû'), ('ضعيف جدا', 'çok zayıf'), ('ضعيف جدًّا', 'çok zayıf'), ('منكر', 'münker'), ('ضعيف', 'zayıf'), ('حسن', 'hasen'), ('صحيح', 'sahih')]
+from hukum_kural import hukum as hukum_bul   # hüküm kuralı orada; site ayrıca k4/hukum.json'u okur (hukum_uret.py)
 def strip(t):
     t = re.sub(r'<br\s*/?>', '\n', t or '')
     return html.unescape(re.sub(r'<[^>]+>', '', t)).strip()
@@ -131,11 +131,7 @@ def k4_load():
                 raw = raw[:m.start()] + raw[m.end():]
             raw = re.sub(r'<sup.*?</sup>', '', raw, flags=re.S)
             txt = strip(raw)
-            g = None
-            fz = re.sub(r'[ً-ٟ]', '', foot)
-            for k, v in GRADE:
-                if k in fz:
-                    g = v; break
+            g = hukum_bul(foot)
             out[(x['surah'], x['ayah'])].append({'id': sy['id'], 'tur': sy.get('type'), 'metin': txt, 'tahric': foot, 'hukum': g,
                                                   'raviler': [n['id'] for n in sy.get('narrators') or []]})
     return out

@@ -96,7 +96,7 @@ function ayetYeni(s, a, A, su, S, D, MI) {
 
 /* ================= veri sağlayıcılar ================= */
 const AYX = {};
-const ayX = (s, a) => (AYX[`${s}:${a}`] ||= Promise.all([loadGz(`/data/x/${s}/${a}.json.gz`), load('/data/x/kitaplar.json').then(d => d.kitaplar), load('/data/x/tr.json').catch(() => ({}))]));
+const ayX = (s, a) => (AYX[`${s}:${a}`] ||= Promise.all([ayetPaketi(s, a), load('/data/x/kitaplar.json').then(d => d.kitaplar), load('/data/x/tr.json').catch(() => ({}))]));
 const TM = {};
 /* k2 dizini: bu ayetteki ayet ayet bölünmüş eserler (tefsir, esbâb, i'râb…) */
 async function k2Veri(s, a) {
